@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trinkets Isle - Registers</title>
+    <link rel="stylesheet" href="dashboard.css">
+    <script src="sidebar.js" defer></script>
+    <link rel="stylesheet" href="report-page.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-container">
+                <img src="logo.png" alt="Trinkets Isle" class="logo-img">
+                <div class="logo-text">
+                    <span class="logo-title">Trinkets Isle</span>
+                    <span class="logo-subtitle">Admin Portal</span>
+                </div>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <a href="dashboard.html" class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                    <polyline points="9 22 9 12 15 12 15 22"/>
+                </svg>
+                <span class="nav-label">Dashboard</span>
+            </a>
+            <a href="analytics.html" class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="20" x2="18" y2="10"/>
+                    <line x1="12" y1="20" x2="12" y2="4"/>
+                    <line x1="6" y1="20" x2="6" y2="14"/>
+                </svg>
+                <span class="nav-label">Analytics</span>
+            </a>
+            <a href="reports.html" class="nav-item active">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 3h6v4H9z"/>
+                    <path d="M7 7h10v14H7z"/>
+                    <path d="M9 11h6M9 15h6M9 19h6"/>
+                </svg>
+                <span class="nav-label">Reports</span>
+            </a>
+            <a href="register-receipts.html" class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                    <polyline points="10 9 9 9 8 9"/>
+                </svg>
+                <span class="nav-label">Register Receipts</span>
+            </a>
+        </nav>
+    </aside>
+
+    <div class="main-wrapper">
+        <header class="top-header">
+            <div class="header-left">
+                <h1 class="page-title">Registers</h1>
+                <p class="page-subtitle">Registers report • <a href="reports.html" style="color: var(--primary); text-decoration: none; font-weight: 600;">Back to Reports</a></p>
+            </div>
+            <div class="header-right">
+                <div class="header-actions">
+                    <button class="action-btn action-btn-wide" id="exportRegistersPdfBtn" title="Export PDF">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <polyline points="14 2 14 8 20 8"/>
+                            <line x1="16" y1="13" x2="8" y2="13"/>
+                            <line x1="16" y1="17" x2="8" y2="17"/>
+                        </svg>
+                        <span>PDF</span>
+                    </button>
+                    <button class="action-btn action-btn-wide" id="exportRegistersCsvBtn" title="Export CSV">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        <span>CSV</span>
+                    </button>
+                    <div class="user-menu">
+                        <button class="user-avatar-btn" id="userAvatar">
+                            <div class="avatar-circle">U</div>
+                        </button>
+                        <div class="user-dropdown" id="userDropdown">
+                            <div class="dropdown-header">
+                                <div class="dropdown-avatar">U</div>
+                                <div class="dropdown-info">
+                                    <div class="dropdown-name" id="userName">Loading...</div>
+                                    <div class="dropdown-email" id="userEmail">Loading...</div>
+                                </div>
+                            </div>
+                            <div class="dropdown-divider"></div>
+                            <button class="dropdown-item" id="logoutButton">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                                    <polyline points="16 17 21 12 16 7"/>
+                                    <line x1="21" y1="12" x2="9" y2="12"/>
+                                </svg>
+                                <span>Logout</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="report-content" id="reportContent">
+            <div class="report-toolbar">
+                <div class="report-filters">
+                    <div class="filter-field">
+                        <label for="registerStatus">Status</label>
+                        <select id="registerStatus">
+                            <option value="all">All</option>
+                            <option value="open">Open</option>
+                            <option value="closed">Closed</option>
+                            <option value="pending">Pending</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="badge" id="registersCountBadge">0 registers</div>
+            </div>
+
+            <div class="report-table-card">
+                <div class="report-table-header">
+                    <div>
+                        <div class="report-table-title">Register Sessions</div>
+                        <div class="report-table-subtitle">Placeholder data (connect this to your registers collection)</div>
+                    </div>
+                </div>
+                <div style="overflow:auto;">
+                    <table class="report-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Register</th>
+                                <th>Opened By</th>
+                                <th>Closed By</th>
+                                <th>Status</th>
+                                <th>Expected</th>
+                                <th>Received</th>
+                            </tr>
+                        </thead>
+                        <tbody id="registersTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+        import { getFirestore, collection, query, orderBy, limit, getDocs, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyD4bzCD9FwhkkgQvBlm9QftMXzlETaYK_c",
+            authDomain: "cksks-d4067.firebaseapp.com",
+            databaseURL: "https://cksks-d4067-default-rtdb.firebaseio.com",
+            projectId: "cksks-d4067",
+            storageBucket: "cksks-d4067.firebasestorage.app",
+            messagingSenderId: "699517137818",
+            appId: "1:699517137818:web:ed66593e96e1007e190023"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        window.firebaseAuth = auth;
+        window.firebaseFirestore = db;
+        window.signOut = signOut;
+        window.onAuthStateChanged = onAuthStateChanged;
+        window.firestore = { collection, query, orderBy, limit, getDocs, doc, getDoc };
+    </script>
+
+    <script src="report-export.js"></script>
+    <script src="registers.js"></script>
+</body>
+</html>
+
+

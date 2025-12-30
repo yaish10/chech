@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trinkets Isle - Register Receipts Report</title>
+  <link rel="stylesheet" href="dashboard.css">
+  <script src="sidebar.js" defer></script>
+  <link rel="stylesheet" href="report-page.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body class="reports-standalone">
+  <div class="main-wrapper">
+    <header class="top-header">
+      <div class="header-left">
+        <h1 class="page-title">Register Receipts</h1>
+        <p class="page-subtitle">Register receipts report • <a href="reports.html" style="color: var(--primary); text-decoration: none; font-weight: 700;">Back to Reports</a></p>
+      </div>
+      <div class="header-right">
+        <div class="header-actions">
+          <button class="action-btn action-btn-wide no-print" id="exportReceiptsPdfBtn" title="Export PDF">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            <span>PDF</span>
+          </button>
+          <button class="action-btn action-btn-wide no-print" id="exportReceiptsCsvBtn" title="Export CSV">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>CSV</span>
+          </button>
+          <div class="user-menu no-print">
+            <button class="user-avatar-btn" id="userAvatar">
+              <div class="avatar-circle">U</div>
+            </button>
+            <div class="user-dropdown" id="userDropdown">
+              <div class="dropdown-header">
+                <div class="dropdown-avatar">U</div>
+                <div class="dropdown-info">
+                  <div class="dropdown-name" id="userName">Loading...</div>
+                  <div class="dropdown-email" id="userEmail">Loading...</div>
+                </div>
+              </div>
+              <div class="dropdown-divider"></div>
+              <button class="dropdown-item" id="logoutButton">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                  <polyline points="16 17 21 12 16 7"/>
+                  <line x1="21" y1="12" x2="9" y2="12"/>
+                </svg>
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="report-content" id="reportContent">
+      <div class="report-toolbar no-print">
+        <div class="report-filters">
+          <div class="filter-field">
+            <label for="receiptsDateFrom">From</label>
+            <input type="date" id="receiptsDateFrom">
+          </div>
+          <div class="filter-field">
+            <label for="receiptsDateTo">To</label>
+            <input type="date" id="receiptsDateTo">
+          </div>
+          <div class="filter-field">
+            <label for="receiptsStatus">Status</label>
+            <select id="receiptsStatus">
+              <option value="all">All</option>
+              <option value="received">Received</option>
+              <option value="pending">Pending</option>
+            </select>
+          </div>
+        </div>
+        <div class="badge" id="receiptsCountBadge">0 receipts</div>
+      </div>
+
+      <!-- Overview cards -->
+      <section class="overview-cards no-print" aria-label="Payment overview">
+        <div class="overview-card">
+          <div class="overview-label">MVR Cash</div>
+          <div class="overview-value" id="ovMVRCash">Rf 0.00</div>
+        </div>
+        <div class="overview-card">
+          <div class="overview-label">USD Cash</div>
+          <div class="overview-value" id="ovUSDCash">$0.00</div>
+        </div>
+        <div class="overview-card">
+          <div class="overview-label">EUR Cash</div>
+          <div class="overview-value" id="ovEURCash">€0.00</div>
+        </div>
+        <div class="overview-card">
+          <div class="overview-label">Bank MVR</div>
+          <div class="overview-value" id="ovBankMVR">Rf 0.00</div>
+        </div>
+        <div class="overview-card">
+          <div class="overview-label">Bank USD</div>
+          <div class="overview-value" id="ovBankUSD">$0.00</div>
+        </div>
+        <div class="overview-card">
+          <div class="overview-label">Card USD</div>
+          <div class="overview-value" id="ovCardUSD">$0.00</div>
+        </div>
+        <div class="overview-card overview-card--accent">
+          <div class="overview-label">Total (MVR)</div>
+          <div class="overview-value" id="ovTotalMVR">Rf 0.00</div>
+        </div>
+      </section>
+
+      <div class="report-table-card">
+        <div class="report-table-header">
+          <div>
+            <div class="report-table-title">Receipt Records</div>
+            <div class="report-table-subtitle">Loaded from Firestore: companies/{companyId}/registerReceipts</div>
+          </div>
+        </div>
+        <div style="overflow:auto;">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Received At</th>
+                <th>Receipt ID</th>
+                <th>Register</th>
+                <th>Expected MVR</th>
+                <th>Expected USD</th>
+                <th>MVR Cash</th>
+                <th>USD Cash</th>
+                <th>EUR Cash</th>
+                <th>Bank MVR</th>
+                <th>Bank USD</th>
+                <th>Card USD</th>
+                <th>Total (MVR)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="receiptsTableBody">
+              <tr><td colspan="13" style="color: var(--text-muted);">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+    import { getFirestore, collection, query, limit, startAfter, getDocs, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD4bzCD9FwhkkgQvBlm9QftMXzlETaYK_c",
+      authDomain: "cksks-d4067.firebaseapp.com",
+      databaseURL: "https://cksks-d4067-default-rtdb.firebaseio.com",
+      projectId: "cksks-d4067",
+      storageBucket: "cksks-d4067.firebasestorage.app",
+      messagingSenderId: "699517137818",
+      appId: "1:699517137818:web:ed66593e96e1007e190023"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    window.firebaseAuth = auth;
+    window.firebaseFirestore = db;
+    window.signOut = signOut;
+    window.onAuthStateChanged = onAuthStateChanged;
+    window.firestore = { collection, query, limit, startAfter, getDocs, doc, getDoc };
+  </script>
+
+  <script src="report-export.js"></script>
+  <script src="report-register-receipts.js"></script>
+</body>
+</html>
+
+

@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trinkets Isle - Bill History</title>
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="reports.css">
+    <link rel="stylesheet" href="bill-history.css">
+    <script src="sidebar.js" defer></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-container">
+                <img src="logo.png" alt="Trinkets Isle" class="logo-img">
+                <div class="logo-text">
+                    <span class="logo-title">Trinkets Isle</span>
+                    <span class="logo-subtitle">Admin Portal</span>
+                </div>
+            </div>
+        </div>
+        
+        <nav class="sidebar-nav">
+            <a href="dashboard.html" class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                    <polyline points="9 22 9 12 15 12 15 22"/>
+                </svg>
+                <span class="nav-label">Dashboard</span>
+            </a>
+            <a href="analytics.html" class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="20" x2="18" y2="10"/>
+                    <line x1="12" y1="20" x2="12" y2="4"/>
+                    <line x1="6" y1="20" x2="6" y2="14"/>
+                </svg>
+                <span class="nav-label">Analytics</span>
+            </a>
+            <a href="bill-history.html" class="nav-item active">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                    <polyline points="10 9 9 9 8 9"/>
+                </svg>
+                <span class="nav-label">Bill History</span>
+            </a>
+            <a href="inventory.html" class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                    <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/>
+                    <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/>
+                </svg>
+                <span class="nav-label">Inventory</span>
+            </a>
+            <a href="top-products.html" class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                    <path d="M2 17l10 5 10-5"/>
+                    <path d="M2 12l10 5 10-5"/>
+                </svg>
+                <span class="nav-label">Top Products</span>
+            </a>
+            <a href="checkins.html" class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                    <line x1="16" y1="2" x2="16" y2="6"/>
+                    <line x1="8" y1="2" x2="8" y2="6"/>
+                    <line x1="3" y1="10" x2="21" y2="10"/>
+                    <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>
+                </svg>
+                <span class="nav-label">Check-Ins</span>
+            </a>
+            <a href="register-receipts.html" class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                    <polyline points="10 9 9 9 8 9"/>
+                </svg>
+                <span class="nav-label">Register Receipts</span>
+            </a>
+            <a href="payroll.html" class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+                <span class="nav-label">Payroll</span>
+            </a>
+            <a href="staff.html" class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+                <span class="nav-label">Staff</span>
+            </a>
+            <a href="#" class="nav-item">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M12 1v6m0 6v6M5.64 5.64l4.24 4.24m4.24 4.24l4.24 4.24M1 12h6m6 0h6M5.64 18.36l4.24-4.24m4.24-4.24l4.24-4.24"/>
+                </svg>
+                <span class="nav-label">Settings</span>
+            </a>
+        </nav>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-wrapper">
+        <!-- Top Header -->
+        <header class="top-header">
+            <div class="header-left">
+                <h1 class="page-title">
+                    <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                    Bill History
+                </h1>
+                <p class="page-subtitle" id="billSummary">Loading bills...</p>
+            </div>
+            <div class="header-right">
+                <div class="header-actions">
+                    <button class="action-btn export-btn" id="exportBtn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        <span>Export</span>
+                    </button>
+                    <div class="user-menu">
+                        <button class="user-avatar-btn" id="userAvatar">
+                            <div class="avatar-circle">U</div>
+                        </button>
+                        <div class="user-dropdown" id="userDropdown">
+                            <div class="dropdown-header">
+                                <div class="dropdown-avatar">U</div>
+                                <div class="dropdown-info">
+                                    <div class="dropdown-name" id="userName">Loading...</div>
+                                    <div class="dropdown-email" id="userEmail">Loading...</div>
+                                </div>
+                            </div>
+                            <div class="dropdown-divider"></div>
+                            <button class="dropdown-item" id="logoutButton">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                                    <polyline points="16 17 21 12 16 7"/>
+                                    <line x1="21" y1="12" x2="9" y2="12"/>
+                                </svg>
+                                <span>Logout</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="reports-content">
+            <section class="reports-hub">
+                <div class="reports-hero">
+                    <div class="reports-hero-left">
+                        <h2 class="reports-hero-title">Bill History</h2>
+                        <p class="reports-hero-subtitle">View and manage all your bill transactions and payment records</p>
+                    </div>
+
+                    <div class="reports-hero-right">
+                        <div class="reports-search" role="search">
+                            <svg class="reports-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="11" cy="11" r="7"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            <input id="searchInput" class="reports-search-input" type="search" placeholder="Search by bill number, customer, or payment method..." autocomplete="off" />
+                            <button id="clearSearch" class="reports-search-clear" type="button" aria-label="Clear search" hidden>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div class="reports-controls">
+                            <div class="reports-chips" aria-label="Date range filters">
+                                <button class="chip" data-range="today">Today</button>
+                                <button class="chip" data-range="week">This Week</button>
+                                <button class="chip" data-range="month">This Month</button>
+                                <button class="chip active" data-range="all">All Time</button>
+                            </div>
+                            <div class="reports-chips" aria-label="Status filters">
+                                <button class="chip active" data-status="all">All</button>
+                                <button class="chip" data-status="Paid">Paid</button>
+                                <button class="chip" data-status="FOC">FOC</button>
+                                <button class="chip" data-status="Pending">Pending</button>
+                                <button class="chip" data-status="Cancelled">Cancelled</button>
+                                <button class="chip" data-status="Refunded">Refunded</button>
+                                <button class="chip" data-status="Exchanged">Exchanged</button>
+                            </div>
+                            <div class="reports-chips" aria-label="Payment method filters">
+                                <button class="chip active" data-payment-method="all">All Methods</button>
+                                <button class="chip" data-payment-method="cash">Cash</button>
+                                <button class="chip" data-payment-method="card">Card</button>
+                                <button class="chip" data-payment-method="bank">Bank</button>
+                            </div>
+                            <div class="reports-chips" aria-label="Currency filters">
+                                <button class="chip active" data-currency="all">All Currencies</button>
+                                <button class="chip" data-currency="USD">USD</button>
+                                <button class="chip" data-currency="MVR">MVR</button>
+                                <button class="chip" data-currency="EUR">EUR</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <section class="reports-section">
+                    <div class="reports-section-head">
+                        <div>
+                            <h3 class="reports-section-title">Summary</h3>
+                            <p class="reports-section-subtitle">Revenue and bill statistics</p>
+                        </div>
+                    </div>
+                    <div class="reports-grid" id="summaryCards">
+                <div class="summary-card">
+                    <div class="summary-icon usd">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="1" x2="12" y2="23"/>
+                            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">Total Revenue (USD)</div>
+                        <div class="summary-value" id="revenueUSD">$0.00</div>
+                    </div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-icon mvr">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="1" x2="12" y2="23"/>
+                            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">Total Revenue (MVR)</div>
+                        <div class="summary-value" id="revenueMVR">Rf 0.00</div>
+                    </div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-icon eur">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="1" x2="12" y2="23"/>
+                            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">Total Revenue (EUR)</div>
+                        <div class="summary-value" id="revenueEUR">€0.00</div>
+                    </div>
+                </div>
+
+                <!-- Additional Stat Cards -->
+                <div class="summary-card">
+                    <div class="summary-icon stat">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                            <path d="M7 8h10"></path>
+                            <path d="M7 12h10"></path>
+                            <path d="M7 16h6"></path>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">Total Bills</div>
+                        <div class="summary-value" id="statTotalBills">0</div>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon success">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20 6 9 17l-5-5"></path>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">Paid Bills</div>
+                        <div class="summary-value" id="statPaidBills">0</div>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon warning">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <path d="M12 6v6l4 2"></path>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">Pending Bills</div>
+                        <div class="summary-value" id="statPendingBills">0</div>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon foc">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7z"></path>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">FOC Bills</div>
+                        <div class="summary-value" id="statFocBills">0</div>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon danger">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <path d="M15 9l-6 6"></path>
+                            <path d="M9 9l6 6"></path>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">Cancelled/Refunded</div>
+                        <div class="summary-value" id="statCancelledRefunded">0</div>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon cash">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7"></path>
+                            <path d="M7 10h10"></path>
+                            <path d="M7 14h6"></path>
+                            <path d="M5 6h14a2 2 0 0 1 2 2v2H3V8a2 2 0 0 1 2-2z"></path>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">Cash Bills</div>
+                        <div class="summary-value" id="statCashBills">0</div>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon card">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                            <path d="M2 10h20"></path>
+                            <path d="M6 15h4"></path>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">Card Bills</div>
+                        <div class="summary-value" id="statCardBills">0</div>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon bank">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 10h18"></path>
+                            <path d="M4 10V6l8-4 8 4v4"></path>
+                            <path d="M4 10v10"></path>
+                            <path d="M8 10v10"></path>
+                            <path d="M12 10v10"></path>
+                            <path d="M16 10v10"></path>
+                            <path d="M20 10v10"></path>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">Bank Bills</div>
+                        <div class="summary-value" id="statBankBills">0</div>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon usd">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 1v22"></path>
+                            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">Revenue (USD Eq.)</div>
+                        <div class="summary-value" id="statRevenueUsdEq">$0.00</div>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-icon mvr">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 1v22"></path>
+                            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                        </svg>
+                    </div>
+                    <div class="summary-content">
+                        <div class="summary-label">Revenue (MVR Eq.)</div>
+                        <div class="summary-value" id="statRevenueMvrEq">Rf 0.00</div>
+                    </div>
+                </div>
+                    </div>
+                </section>
+
+                <section class="reports-section">
+                    <div class="reports-section-head">
+                        <div>
+                            <h3 class="reports-section-title">Bills</h3>
+                            <p class="reports-section-subtitle" id="billsCount">0 bills</p>
+                        </div>
+                    </div>
+                    <div class="bills-section">
+
+                <!-- Loading State -->
+                <div class="loading-state" id="loadingState">
+                    <div class="loading-spinner"></div>
+                    <p>Loading bills...</p>
+                </div>
+
+                <!-- Empty State -->
+                <div class="empty-state" id="emptyState" style="display: none;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                    <h3>No bills found</h3>
+                    <p id="emptyStateMessage">No bills match your current filters.</p>
+                </div>
+
+                <!-- Bills List -->
+                <div class="bills-list" id="billsList"></div>
+                    </div>
+                </section>
+            </section>
+        </main>
+    </div>
+
+    <!-- Bill Details Modal -->
+    <div class="modal-overlay" id="billModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalBillNumber">Bill Details</h2>
+                <button class="modal-close" id="closeModal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <!-- Bill details will be inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+        import { getAuth, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+        import { getFirestore, collection, query, orderBy, limit, getDocs, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyD4bzCD9FwhkkgQvBlm9QftMXzlETaYK_c",
+            authDomain: "cksks-d4067.firebaseapp.com",
+            databaseURL: "https://cksks-d4067-default-rtdb.firebaseio.com",
+            projectId: "cksks-d4067",
+            storageBucket: "cksks-d4067.firebasestorage.app",
+            messagingSenderId: "699517137818",
+            appId: "1:699517137818:web:ed66593e96e1007e190023"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        window.firebaseAuth = auth;
+        window.firebaseFirestore = db;
+        window.signOut = signOut;
+        window.onAuthStateChanged = onAuthStateChanged;
+        window.firestore = {
+            collection,
+            query,
+            orderBy,
+            limit,
+            getDocs,
+            doc,
+            getDoc
+        };
+    </script>
+    <script src="bill-history.js"></script>
+</body>
+</html>
+

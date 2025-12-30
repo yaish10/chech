@@ -1,0 +1,60 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function currentUser() {
+      return isSignedIn()
+        ? firestore.get(/databases/(default)/documents/users/$(request.auth.uid))
+        : null;
+    }
+
+    function isMemberOf(companyId) {
+      return isSignedIn()
+        && currentUser() != null
+        && currentUser().data.companyId == companyId;
+    }
+
+    function isPrivileged(companyId) {
+      return isSignedIn()
+        && currentUser() != null
+        && currentUser().data.companyId == companyId
+        && currentUser().data.role in ['owner', 'admin', 'manager'];
+    }
+
+    // Expense invoice PDFs:
+    // Stored at: companies/{companyId}/expenseInvoices/...
+    match /companies/{companyId}/expenseInvoices/{allPaths=**} {
+      // Read/list: company members
+      allow read: if isMemberOf(companyId);
+
+      // Upload/update: company members, PDF-only, max 15MB
+      allow write: if isMemberOf(companyId)
+        && request.resource != null
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType == 'application/pdf';
+
+      // Delete: privileged users only
+      allow delete: if isPrivileged(companyId);
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+
+
+
+
+
+
+
+
+
+

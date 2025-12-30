@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trinkets Isle - Register Receipts</title>
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="register-receipts.css">
+    <script src="sidebar.js" defer></script>
+</head>
+<body>
+    <aside class="sidebar"></aside>
+
+    <div class="main-wrapper">
+        <!-- Register Receipts Container -->
+        <div class="register-receipts-container">
+        <!-- Page Header -->
+        <div class="page-header">
+            <div class="page-title-section">
+                <h1 class="page-title">Register Receipts</h1>
+                <p class="page-description">Track and record receipts for closed registers with detailed payment breakdowns</p>
+            </div>
+            <div class="header-actions">
+                <div class="date-filters">
+                    <div class="date-filter-group">
+                        <label class="date-filter-label">From</label>
+                        <input type="date" class="date-filter-input" id="dateFrom">
+                    </div>
+                    <div class="date-filter-group">
+                        <label class="date-filter-label">To</label>
+                        <input type="date" class="date-filter-input" id="dateTo">
+                    </div>
+                    <div class="quick-date-filters">
+                        <button class="quick-date-btn" data-range="today">Today</button>
+                        <button class="quick-date-btn" data-range="week">This Week</button>
+                        <button class="quick-date-btn" data-range="month">This Month</button>
+                        <button class="quick-date-btn" data-range="year">This Year</button>
+                    </div>
+                </div>
+                <div class="status-badges">
+                    <button class="status-badge active" data-filter="all">All</button>
+                    <button class="status-badge" data-filter="pending">Pending</button>
+                    <button class="status-badge" data-filter="received">Received</button>
+                </div>
+                <button class="action-button btn-secondary" id="resetButton">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="23 4 23 10 17 10"/>
+                        <polyline points="1 20 1 14 7 14"/>
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+                    </svg>
+                    Reset
+                </button>
+            </div>
+            <div class="nav-user">
+                <div class="user-avatar" id="userAvatar">U</div>
+                <div class="user-dropdown">
+                    <div class="user-name" id="userName">Loading...</div>
+                    <div class="user-email" id="userEmail">Loading...</div>
+                    <button class="logout-button" id="logoutButton">Logout</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="summary-cards">
+            <div class="summary-card">
+                <svg class="summary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                    <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/>
+                    <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/>
+                    <circle cx="12" cy="12" r="2" fill="currentColor"/>
+                </svg>
+                <div class="summary-label">Pending Receipts</div>
+                <div class="summary-value" id="pendingCount">0</div>
+            </div>
+            <div class="summary-card">
+                <svg class="summary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                    <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/>
+                    <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/>
+                    <path d="M12 5v14"/>
+                </svg>
+                <div class="summary-label">Expected Total (MVR Eq.)</div>
+                <div class="summary-value" id="expectedTotal">Rf 0.00</div>
+            </div>
+            <div class="summary-card">
+                <svg class="summary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                    <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/>
+                    <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/>
+                    <path d="M9 12h6"/>
+                </svg>
+                <div class="summary-label">Received Total (MVR Eq.)</div>
+                <div class="summary-value" id="receivedTotal">Rf 0.00</div>
+            </div>
+            <div class="summary-card">
+                <svg class="summary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 7h-9"/>
+                    <path d="M14 17H5"/>
+                    <circle cx="7" cy="7" r="2"/>
+                    <circle cx="17" cy="17" r="2"/>
+                </svg>
+                <div class="summary-label">Received Total (Excl Bank MVR)</div>
+                <div class="summary-value" id="receivedTotalExclBankMVR">Rf 0.00</div>
+            </div>
+            <div class="summary-card">
+                <svg class="summary-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                    <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/>
+                    <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/>
+                    <line x1="3" y1="5" x2="3" y2="19"/>
+                    <line x1="21" y1="5" x2="21" y2="19"/>
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                </svg>
+                <div class="summary-label">Difference (MVR Eq.)</div>
+                <div class="summary-value" id="difference">Rf 0.00</div>
+            </div>
+        </div>
+
+        <!-- Registers List -->
+        <div class="registers-section" id="registersSection">
+            <div class="empty-state">
+                <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                    <polyline points="10 9 9 9 8 9"/>
+                </svg>
+                <div class="empty-state-text">Loading registers...</div>
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text">Loading...</div>
+    </div>
+
+    <!-- Record Receipt Modal -->
+    <div class="modal-overlay" id="recordReceiptModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">Record Receipt</h2>
+                <button class="modal-close" id="closeRecordModal">✕</button>
+            </div>
+            <form id="recordReceiptForm">
+                <div class="form-group">
+                    <label class="form-label">Register ID</label>
+                    <input type="text" class="form-input" id="recordRegisterId" readonly>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Expected MVR</label>
+                    <input type="text" class="form-input" id="recordExpectedMVR" readonly>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Expected USD</label>
+                    <input type="text" class="form-input" id="recordExpectedUSD" readonly>
+                </div>
+
+                <div class="payment-section">
+                    <div class="payment-section-title">Cash Payments</div>
+                    <div class="payment-grid">
+                        <div class="form-group">
+                            <label class="form-label">MVR Cash *</label>
+                            <input type="number" class="form-input" id="receivedMVRCash" step="0.01" min="0" value="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">USD Cash</label>
+                            <input type="number" class="form-input" id="receivedUSDCash" step="0.01" min="0" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">EUR Cash</label>
+                            <input type="number" class="form-input" id="receivedEURCash" step="0.01" min="0" value="0">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="payment-section">
+                    <div class="payment-section-title">Bank Transfers</div>
+                    <div class="payment-grid">
+                        <div class="form-group">
+                            <label class="form-label">Bank Transfer MVR</label>
+                            <input type="number" class="form-input" id="receivedBankTransferMVR" step="0.01" min="0" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Bank Transfer USD</label>
+                            <input type="number" class="form-input" id="receivedBankTransferUSD" step="0.01" min="0" value="0">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="payment-section">
+                    <div class="payment-section-title">Card Payments</div>
+                    <div class="form-group">
+                        <label class="form-label">Card USD</label>
+                        <input type="number" class="form-input" id="receivedCardUSD" step="0.01" min="0" value="0">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Notes</label>
+                    <textarea class="form-input" id="recordNotes" rows="3" placeholder="Optional notes about this receipt"></textarea>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="action-button btn-secondary" id="cancelRecord">Cancel</button>
+                    <button type="submit" class="action-button btn-primary">Record Receipt</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Receipt Modal -->
+    <div class="modal-overlay" id="editReceiptModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">View Receipt</h2>
+                <button class="modal-close" id="closeEditModal" aria-label="Close modal">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <form id="editReceiptForm">
+                <div class="form-group">
+                    <label class="form-label">Register ID</label>
+                    <input type="text" class="form-input" id="editRegisterId" readonly>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Expected MVR</label>
+                    <input type="text" class="form-input" id="editExpectedMVR" readonly>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Expected USD</label>
+                    <input type="text" class="form-input" id="editExpectedUSD" readonly>
+                </div>
+
+                <div class="payment-section">
+                    <div class="payment-section-title">Cash Payments</div>
+                    <div class="payment-grid">
+                        <div class="form-group">
+                            <label class="form-label">MVR Cash</label>
+                            <input type="number" class="form-input" id="editReceivedMVRCash" step="0.01" min="0" value="0" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">USD Cash</label>
+                            <input type="number" class="form-input" id="editReceivedUSDCash" step="0.01" min="0" value="0" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">EUR Cash</label>
+                            <input type="number" class="form-input" id="editReceivedEURCash" step="0.01" min="0" value="0" readonly>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="payment-section">
+                    <div class="payment-section-title">Bank Transfers</div>
+                    <div class="payment-grid">
+                        <div class="form-group">
+                            <label class="form-label">Bank Transfer MVR</label>
+                            <input type="number" class="form-input" id="editReceivedBankTransferMVR" step="0.01" min="0" value="0" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Bank Transfer USD</label>
+                            <input type="number" class="form-input" id="editReceivedBankTransferUSD" step="0.01" min="0" value="0" readonly>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="payment-section">
+                    <div class="payment-section-title">Card Payments</div>
+                    <div class="form-group">
+                        <label class="form-label">Card USD</label>
+                        <input type="number" class="form-input" id="editReceivedCardUSD" step="0.01" min="0" value="0" readonly>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Notes</label>
+                    <textarea class="form-input" id="editNotes" rows="3" readonly></textarea>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="action-button btn-secondary" id="cancelEdit">Close</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+        import { getFirestore, collection, query, orderBy, limit, startAfter, getDocs, doc, getDoc, addDoc, updateDoc, writeBatch, where, Timestamp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyD4bzCD9FwhkkgQvBlm9QftMXzlETaYK_c",
+            authDomain: "cksks-d4067.firebaseapp.com",
+            databaseURL: "https://cksks-d4067-default-rtdb.firebaseio.com",
+            projectId: "cksks-d4067",
+            storageBucket: "cksks-d4067.firebasestorage.app",
+            messagingSenderId: "699517137818",
+            appId: "1:699517137818:web:ed66593e96e1007e190023"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        window.firebaseAuth = auth;
+        window.firebaseFirestore = db;
+        window.signOut = signOut;
+        window.onAuthStateChanged = onAuthStateChanged;
+        window.firestore = {
+            collection,
+            query,
+            orderBy,
+            limit,
+            startAfter,
+            getDocs,
+            doc,
+            getDoc,
+            addDoc,
+            updateDoc,
+            writeBatch,
+            where,
+            Timestamp
+        };
+    </script>
+    <script src="register-receipts.js"></script>
+</body>
+</html>

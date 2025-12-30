@@ -1,0 +1,121 @@
+/* Registers (Detailed) overrides */
+
+.report-table--dense th,
+.report-table--dense td {
+  padding: 10px 12px;
+  white-space: nowrap;
+}
+
+.rr-all-filters {
+  display: grid;
+  grid-template-columns: 160px 170px 170px minmax(240px, 1fr);
+  gap: var(--spacing-md);
+}
+
+.rr-all-search input[type="search"] {
+  min-width: 240px;
+}
+
+.rr-all-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 999;
+}
+
+.rr-all-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: min(520px, 92vw);
+  height: 100vh;
+  background: var(--bg-card);
+  border-left: 1px solid var(--border-color);
+  box-shadow: var(--shadow-2xl);
+  z-index: 1000;
+  transform: translateX(102%);
+  transition: transform var(--transition-base);
+  display: flex;
+  flex-direction: column;
+}
+
+.rr-all-drawer.open {
+  transform: translateX(0);
+}
+
+.rr-all-drawer-head {
+  padding: var(--spacing-lg);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+}
+
+.rr-all-drawer-title {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-size: 1.05rem;
+}
+
+.rr-all-drawer-sub {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.rr-all-drawer-body {
+  padding: var(--spacing-lg);
+  overflow: auto;
+}
+
+.rr-all-kv-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-lg);
+}
+
+.rr-all-kv {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-md);
+}
+
+.rr-all-kv .k {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.rr-all-kv .v {
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.rr-all-section {
+  margin-top: var(--spacing-lg);
+}
+
+.rr-all-section-title {
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.rr-all-pre {
+  background: #0b1020;
+  color: #e5e7eb;
+  border-radius: var(--radius-md);
+  padding: var(--spacing-md);
+  overflow: auto;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 980px) {
+  .rr-all-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+

@@ -1,0 +1,1254 @@
+// Firestore Security Rules
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Fetch the current user's profile if present
+    function currentUser() {
+      return isSignedIn()
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid))
+        : null;
+    }
+
+    // Simple field validators
+    function isNonEmptyString(field) {
+      return field is string && field.size() > 0;
+    }
+
+    // True if the authed user is the owner of the company
+    function isOwner(companyId) {
+      return isSignedIn() &&
+             (get(/databases/$(database)/documents/companies/$(companyId)).data.ownerUserId == request.auth.uid ||
+              get(/databases/$(database)/documents/companies/$(companyId)).data.ownerEmail == request.auth.token.email);
+    }
+    
+    // Alternative owner check using user role
+    function isOwnerByRole(companyId) {
+      return isSignedIn() &&
+             currentUser() != null &&
+             currentUser().data.companyId == companyId &&
+             currentUser().data.role == "owner";
+    }
+
+    // True if the authed user belongs to the company
+    // For anonymous auth (staff login), allow if authenticated and user document exists with matching companyId
+    function isMemberOf(companyId) {
+      return isSignedIn() &&
+             currentUser() != null &&
+             currentUser().data.companyId == companyId;
+    }
+
+    // True if the authed user has privileged role within the company
+    function isPrivileged(companyId) {
+      return isSignedIn() &&
+             currentUser() != null &&
+             currentUser().data.companyId == companyId &&
+             currentUser().data.role in ['owner', 'admin', 'manager'];
+    }
+
+    function isValidPayrollTransfer(data) {
+      return isNonEmptyString(data.staffId)
+        && isNonEmptyString(data.monthKey)
+        && data.baseSalary is number
+        && data.baseSalary >= 0
+        && data.bonusAmount is number
+        && data.bonusAmount >= 0
+        && data.commissionAmount is number
+        && data.commissionAmount >= 0
+        && data.manualAllowance is number
+        && data.manualAllowance >= 0
+        && data.totalAllowances is number
+        && data.totalAllowances >= 0
+        && data.deductions is number
+        && data.deductions >= 0
+        && data.netAmount is number
+        && data.netAmount >= 0
+        && data.isCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!data.keys().hasAny(['notes']) || data.notes is string)
+        && (!data.keys().hasAny(['transferSlipBase64']) || data.transferSlipBase64 is string);
+    }
+
+    function isValidOffDayRecord(data) {
+      return isNonEmptyString(data.staffId)
+        && isNonEmptyString(data.staffName)
+        && data.staffEmail is string
+        && data.staffEmail.size() > 0
+        && data.duration in ['fullDay', 'shifts']
+        && data.date is timestamp
+        && data.startDate is timestamp
+        && data.endDate is timestamp
+        && data.endDate >= data.startDate
+        && data.status in ['pending', 'approved', 'rejected', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!data.keys().hasAny(['reason']) || data.reason is string)
+        && (!data.keys().hasAny(['handoverNotes']) || data.handoverNotes is string)
+        && (!data.keys().hasAny(['contactPhone']) || data.contactPhone is string)
+        && (!data.keys().hasAny(['managerNote']) || data.managerNote is string)
+        && (!data.keys().hasAny(['reviewedBy']) || data.reviewedBy is string)
+        && (!data.keys().hasAny(['reviewedAt']) || data.reviewedAt is timestamp)
+        && (!data.keys().hasAny(['createdBy']) || data.createdBy is string)
+        && (!data.keys().hasAny(['selectedShifts'])
+          || (
+            data.selectedShifts is list
+            && data.selectedShifts.size() > 0
+            && data.selectedShifts[0].index is int
+            && data.selectedShifts[0].openingHour is int
+            && data.selectedShifts[0].openingMinute is int
+            && data.selectedShifts[0].closingHour is int
+            && data.selectedShifts[0].closingMinute is int
+            && isNonEmptyString(data.selectedShifts[0].dayName)
+          )
+        )
+        && (
+          data.status != 'approved'
+          || (data.keys().hasAll(['reviewedBy', 'reviewedAt'])
+              && data.reviewedBy is string
+              && data.reviewedAt is timestamp)
+        );
+    }
+
+    // companies/{companyId}
+    match /companies/{companyId} {
+      // Create: only signed-in users; ownerUserId must be caller's uid; name required
+      allow create: if isSignedIn()
+        && request.resource.data.ownerUserId == request.auth.uid
+        && isNonEmptyString(request.resource.data.name)
+        && request.resource.data.createdAt is timestamp;
+
+      // Read: members (owner or users with same companyId)
+      allow get, list: if isOwner(companyId) || isMemberOf(companyId);
+
+      // Update: only owner; allow updating limited fields (e.g., name or global discount limit)
+      allow update: if isOwner(companyId) && (
+        (
+          request.resource.data.diff(resource.data).changedKeys().hasOnly(['name'])
+          && isNonEmptyString(request.resource.data.name)
+        ) ||
+        (
+          request.resource.data.diff(resource.data).changedKeys().subset(['globalDiscountLimit', 'globalDiscountLimitUpdatedAt'])
+          && (
+            (
+              // Setting a new limit
+              request.resource.data.keys().hasAll(['globalDiscountLimit', 'globalDiscountLimitUpdatedAt'])
+              && request.resource.data.globalDiscountLimit is number
+              && request.resource.data.globalDiscountLimit > 0
+              && request.resource.data.globalDiscountLimit <= 100
+              && request.resource.data.globalDiscountLimitUpdatedAt is timestamp
+            ) ||
+            (
+              // Removing the limit (fields omitted in new document)
+              !request.resource.data.keys().hasAny(['globalDiscountLimit', 'globalDiscountLimitUpdatedAt'])
+            )
+          )
+        )
+      );
+
+      // Delete: privileged users (owner, admin, manager) can delete companies
+      allow delete: if isPrivileged(companyId);
+
+      // companies/{companyId}/products/{productId}
+      match /products/{productId} {
+        // Create: company members can add products
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.name)
+          && request.resource.data.price is number
+          && request.resource.data.price >= 0
+          && isNonEmptyString(request.resource.data.category)
+          && isNonEmptyString(request.resource.data.sku)
+          && request.resource.data.isActive is bool
+          && request.resource.data.createdAt is timestamp;
+
+        // Read: company members can read products
+        allow get, list: if isMemberOf(companyId)
+          || (!isSignedIn() && request.query.limit <= 1);
+
+        // Update: company members can update products
+        allow update: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.name)
+          && request.resource.data.price is number
+          && request.resource.data.price >= 0
+          && isNonEmptyString(request.resource.data.category)
+          && isNonEmptyString(request.resource.data.sku)
+          && request.resource.data.isActive is bool;
+
+        // Delete: privileged users can delete products
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/offers/{offerId}
+      match /offers/{offerId} {
+        function isValidOfferData(data) {
+          return isNonEmptyString(data.title)
+            && data.discountType in ['percentage', 'fixed']
+            && data.discountValue is number
+            && data.discountValue > 0
+            && data.startDate is timestamp
+            && data.endDate is timestamp
+            && data.endDate >= data.startDate
+            && data.requiresMinimumAmount is bool
+            && (!data.keys().hasAny(['minimumAmount']) || (data.minimumAmount is number && data.minimumAmount >= 0))
+            && (!data.keys().hasAny(['description']) || data.description is string)
+            && (!data.keys().hasAny(['createdBy']) || data.createdBy is string)
+            && data.createdAt is timestamp;
+        }
+
+        // Create: privileged users can create offers
+        allow create: if isPrivileged(companyId)
+          && isValidOfferData(request.resource.data);
+
+        // Read/List: company members can view offers
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: privileged users can update offers
+        allow update: if isPrivileged(companyId)
+          && isValidOfferData(request.resource.data);
+
+        // Delete: privileged users can delete offers
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/customers/{customerId}
+      match /customers/{customerId} {
+        // Create: company members can add customers
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.name)
+          && request.resource.data.createdAt is timestamp;
+
+        // Read: company members can read customers
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: company members can update customers
+        allow update: if isMemberOf(companyId);
+
+        // Delete: privileged users can delete customers
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/heldSales/{saleId}
+      match /heldSales/{saleId} {
+        // Create: company members can create held sales
+        allow create: if isMemberOf(companyId)
+          && request.resource.data.createdAt is timestamp;
+
+        // Read: company members can read held sales
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: company members can update held sales
+        allow update: if isMemberOf(companyId);
+
+        // Delete: privileged users can delete held sales
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/sales/{saleId}
+      match /sales/{saleId} {
+        // Create: company members can create sales
+        allow create: if isMemberOf(companyId)
+          && request.resource.data.createdAt is timestamp;
+
+        // Read: company members can read sales
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: company members can update sales
+        allow update: if isMemberOf(companyId);
+
+        // Delete: privileged users can delete sales
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/inventoryTransactions/{transactionId}
+      match /inventoryTransactions/{transactionId} {
+        // Create: company members can create inventory transactions
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.productId)
+          && isNonEmptyString(request.resource.data.productName)
+          && isNonEmptyString(request.resource.data.productSku)
+          && request.resource.data.transactionType in ['sale', 'receive', 'adjustment', 'refund', 'exchange']
+          && request.resource.data.quantityChange is int
+          && request.resource.data.previousStock is int
+          && request.resource.data.previousStock >= 0
+          && request.resource.data.newStock is int
+          && request.resource.data.newStock >= 0
+          && isNonEmptyString(request.resource.data.userId)
+          && isNonEmptyString(request.resource.data.userEmail)
+          && request.resource.data.createdAt is timestamp;
+
+        // Read: company members can read inventory transactions
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: generally disallow updates to maintain audit integrity
+        allow update: if false;
+
+        // Delete: privileged users can delete inventory transactions
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/receivingDrafts/{draftId}
+      match /receivingDrafts/{draftId} {
+        // Create: company members can create receiving drafts
+        allow create: if isMemberOf(companyId)
+          && request.resource.data.createdAt is timestamp
+          && isNonEmptyString(request.resource.data.createdBy)
+          && request.resource.data.items is list;
+
+        // Read/List: company members can read their drafts
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: company members can update their drafts
+        allow update: if isMemberOf(companyId)
+          && request.resource.data.items is list
+          && request.resource.data.updatedAt is timestamp;
+
+        // Delete: privileged users can delete receiving drafts
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/inventoryApprovalRequests/{requestId}
+      match /inventoryApprovalRequests/{requestId} {
+        // Create: any company member can submit an approval request
+        allow create: if isMemberOf(companyId)
+          && request.resource.data.type in ['receive', 'adjustment', 'delete', 'edit']
+          && isNonEmptyString(request.resource.data.productId)
+          && isNonEmptyString(request.resource.data.productName)
+          && isNonEmptyString(request.resource.data.productSku)
+          && isNonEmptyString(request.resource.data.requestedByUserId)
+          && isNonEmptyString(request.resource.data.requestedByEmail)
+          && isNonEmptyString(request.resource.data.requestedByRole)
+          && request.resource.data.status == 'pending'
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.payload is map;
+
+        // Read: privileged users can read all; members can read their own
+        allow get: if isPrivileged(companyId)
+          || (isMemberOf(companyId) && resource.data.requestedByUserId == request.auth.uid);
+
+        // List: only privileged users can list all requests
+        allow list: if isPrivileged(companyId);
+
+        // Update: only privileged users can update status and approval metadata
+        // Also allow Cloud Functions to update notificationSent and notifiedAt fields
+        allow update: if isPrivileged(companyId)
+          && (
+            // Status updates
+            (request.resource.data.diff(resource.data).changedKeys().hasOnly([
+            'status', 'approvedByUserId', 'approvedByEmail', 'approvedAt', 'decisionNotes'
+          ])
+          && request.resource.data.status in ['approved', 'rejected', 'cancelled']
+            && request.resource.data.approvedAt is timestamp)
+            ||
+            // Notification tracking updates (for Cloud Functions)
+            (request.resource.data.diff(resource.data).changedKeys().hasOnly([
+              'notificationSent', 'notifiedAt'
+            ])
+            && request.resource.data.notificationSent is bool
+            && (!request.resource.data.keys().hasAny(['notifiedAt']) || request.resource.data.notifiedAt is timestamp))
+          );
+
+        // Delete: privileged users can delete inventory approval requests
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/salesApprovalRequests/{requestId}
+      match /salesApprovalRequests/{requestId} {
+        // Create: any company member can submit a sales approval request (e.g., refund)
+        allow create: if isMemberOf(companyId)
+          && request.resource.data.type in ['refund', 'exchange']
+          && isNonEmptyString(request.resource.data.saleId)
+          && isNonEmptyString(request.resource.data.billNumber)
+          && isNonEmptyString(request.resource.data.customerName)
+          && request.resource.data.totalAmount is number
+          && request.resource.data.totalAmount >= 0
+          && request.resource.data.requestedRefundAmount is number
+          && request.resource.data.requestedRefundAmount > 0
+          && request.resource.data.requestedRefundAmount <= request.resource.data.totalAmount
+          && isNonEmptyString(request.resource.data.reason)
+          && isNonEmptyString(request.resource.data.paymentMethod)
+          && isNonEmptyString(request.resource.data.paymentCurrency)
+          && request.resource.data.items is list
+          && isNonEmptyString(request.resource.data.requestedByUserId)
+          && isNonEmptyString(request.resource.data.requestedByEmail)
+          && isNonEmptyString(request.resource.data.requestedByRole)
+          && request.resource.data.status == 'pending'
+          && request.resource.data.createdAt is timestamp;
+
+        // Read: privileged users can read all; members can read their own
+        allow get: if isPrivileged(companyId)
+          || (isMemberOf(companyId) && resource.data.requestedByUserId == request.auth.uid);
+
+        // List: only privileged users can list all requests
+        allow list: if isPrivileged(companyId);
+
+        // Update: only privileged users can update status and approval metadata
+        // Also allow Cloud Functions to update notificationSent and notifiedAt fields
+        allow update: if isPrivileged(companyId)
+          && (
+            // Status updates
+            (request.resource.data.diff(resource.data).changedKeys().hasOnly([
+            'status', 'approvedByUserId', 'approvedByEmail', 'approvedAt', 'decisionNotes'
+          ])
+          && request.resource.data.status in ['approved', 'rejected', 'cancelled']
+          && (!request.resource.data.keys().hasAny(['approvedAt']) || request.resource.data.approvedAt is timestamp)
+            && (!request.resource.data.keys().hasAny(['decisionNotes']) || request.resource.data.decisionNotes is string))
+            ||
+            // Notification tracking updates (for Cloud Functions)
+            (request.resource.data.diff(resource.data).changedKeys().hasOnly([
+              'notificationSent', 'notifiedAt'
+            ])
+            && request.resource.data.notificationSent is bool
+            && (!request.resource.data.keys().hasAny(['notifiedAt']) || request.resource.data.notifiedAt is timestamp))
+          );
+
+        // Delete: privileged users can delete sales approval requests
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/inventoryActivities/{activityId}
+      match /inventoryActivities/{activityId} {
+        // Create: company members can log activities
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.activityType)
+          && isNonEmptyString(request.resource.data.performedBy)
+          && isNonEmptyString(request.resource.data.performedByEmail)
+          && request.resource.data.timestamp is timestamp
+          && request.resource.data.createdAt is timestamp;
+
+        // Read/List: company members can read activities
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: disallow to preserve audit trail
+        allow update: if false;
+
+        // Delete: privileged users can delete inventory activities
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/exchangeRates/{rateId}
+      match /exchangeRates/{rateId} {
+        // Create: only owners can create exchange rates
+        allow create: if isOwnerByRole(companyId)
+          && isNonEmptyString(request.resource.data.fromCurrency)
+          && isNonEmptyString(request.resource.data.toCurrency)
+          && request.resource.data.buyRate is number
+          && request.resource.data.buyRate > 0
+          && request.resource.data.sellRate is number
+          && request.resource.data.sellRate > 0
+          && request.resource.data.lastUpdated is timestamp
+          && isNonEmptyString(request.resource.data.source)
+          && request.resource.data.isActive is bool
+          && request.resource.data.createdAt is timestamp;
+
+        // Read: company members can read exchange rates
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: only owners can update exchange rates
+        allow update: if isOwnerByRole(companyId)
+          && request.resource.data.buyRate is number
+          && request.resource.data.buyRate > 0
+          && request.resource.data.sellRate is number
+          && request.resource.data.sellRate > 0
+          && request.resource.data.lastUpdated is timestamp
+          && isNonEmptyString(request.resource.data.source)
+          && request.resource.data.diff(resource.data).changedKeys().hasOnly(['buyRate', 'sellRate', 'lastUpdated', 'source']);
+
+        // Delete: privileged users can delete exchange rates
+        allow delete: if isPrivileged(companyId);
+      }
+      
+      // companies/{companyId}/exchangeTransactions/{transactionId}
+      match /exchangeTransactions/{transactionId} {
+        // Create: company members can create exchange transactions
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.transactionId)
+          && isNonEmptyString(request.resource.data.fromCurrency)
+          && isNonEmptyString(request.resource.data.toCurrency)
+          && request.resource.data.fromAmount is number
+          && request.resource.data.fromAmount > 0
+          && request.resource.data.toAmount is number
+          && request.resource.data.toAmount > 0
+          && request.resource.data.exchangeRate is number
+          && request.resource.data.exchangeRate > 0
+          && request.resource.data.commission is number
+          && request.resource.data.profit is number
+          && isNonEmptyString(request.resource.data.userId)
+          && isNonEmptyString(request.resource.data.userEmail)
+          && request.resource.data.createdAt is timestamp;
+
+        // Read: company members can read exchange transactions
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: generally disallow updates to maintain transaction integrity
+        allow update: if false;
+
+        // Delete: privileged users can delete exchange transactions
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/activities/{activityId}
+      match /activities/{activityId} {
+        // Create: allow all authenticated users for testing
+        allow create: if isSignedIn();
+
+        // Read: company members can read activity logs
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: generally disallow updates to maintain audit integrity
+        allow update: if false;
+
+        // Delete: privileged users can delete activities
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/checkoutIncidents/{incidentId}
+      match /checkoutIncidents/{incidentId} {
+        // Create: log incidents from any authenticated company member
+        allow create: if isMemberOf(companyId);
+
+        // Read/List: restrict to privileged roles
+        allow get, list: if isPrivileged(companyId);
+
+        // Update: disallow to preserve audit trail
+        allow update: if false;
+        // Delete: privileged users can delete checkout incidents
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/staffCheckIns/{checkInId}
+      match /staffCheckIns/{checkInId} {
+        // Create: company members or privileged users can record check-ins (including manual entries)
+        allow create: if (isMemberOf(companyId) || isPrivileged(companyId))
+          && isNonEmptyString(request.resource.data.staffId)
+          && isNonEmptyString(request.resource.data.staffName)
+          && request.resource.data.staffEmail is string
+          && request.resource.data.checkInTime is timestamp
+          && request.resource.data.loginMethod in ['staffId', 'email']
+          && request.resource.data.isOvertime is bool
+          && request.resource.data.date is timestamp
+          && request.resource.data.createdAt is timestamp;
+
+        // Read: company members can read all check-ins
+        allow get, list: if isMemberOf(companyId) || isPrivileged(companyId);
+
+        // Update: privileged users can update check-ins (for corrections)
+        // Also allow Cloud Functions to update notificationSent and notifiedAt fields
+        allow update: if isPrivileged(companyId)
+          && (
+            // Full update with all required fields
+            (isNonEmptyString(request.resource.data.staffId)
+          && isNonEmptyString(request.resource.data.staffName)
+          && request.resource.data.staffEmail is string
+          && request.resource.data.checkInTime is timestamp
+          && request.resource.data.loginMethod in ['staffId', 'email']
+          && request.resource.data.isOvertime is bool
+          && request.resource.data.date is timestamp
+              && request.resource.data.createdAt is timestamp)
+            ||
+            // Notification tracking updates (for Cloud Functions)
+            (request.resource.data.diff(resource.data).changedKeys().hasOnly([
+              'notificationSent', 'notifiedAt'
+            ])
+            && request.resource.data.notificationSent is bool
+            && (!request.resource.data.keys().hasAny(['notifiedAt']) || request.resource.data.notifiedAt is timestamp))
+          );
+
+        // Delete: privileged users can delete check-ins (for corrections)
+        allow delete: if isPrivileged(companyId);
+      }
+      
+      // companies/{companyId}/staffOffDays/{offDayId}
+      match /staffOffDays/{offDayId} {
+        // Create: company members can assign off days (full day or specific shifts)
+        allow create: if isMemberOf(companyId)
+          && isValidOffDayRecord(request.resource.data)
+          && (!request.resource.data.keys().hasAny(['notificationSent']) || request.resource.data.notificationSent is bool)
+          && (!request.resource.data.keys().hasAny(['notifiedAt']) || request.resource.data.notifiedAt is timestamp);
+        
+        // Read/List: members can view (queries filter by staffId in client app)
+        allow get, list: if isMemberOf(companyId);
+        
+        // Update: Cloud Function can update notification fields, privileged users can update other fields
+        allow update: if isPrivileged(companyId)
+          || (request.resource.data.diff(resource.data).changedKeys().hasOnly(['notificationSent', 'notifiedAt'])
+            && request.resource.data.notificationSent is bool
+            && request.resource.data.notifiedAt is timestamp);
+        
+        // Delete: privileged users can remove off-day documents if needed
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/staffLogouts/{logoutId}
+      match /staffLogouts/{logoutId} {
+        // Create: company members can record logouts (automatic or manual)
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.staffEmail)
+          && request.resource.data.logoutTime is timestamp
+          && isNonEmptyString(request.resource.data.logoutReason)
+          && request.resource.data.logoutReason in ['manual', 'businessHoursClosed', 'businessHoursEnded', 'overtimeLimit', 'businessHoursStarted', 'businessHoursUnknown', 'sessionExpired']
+          && request.resource.data.date is timestamp
+          && request.resource.data.createdAt is timestamp
+          && (!request.resource.data.keys().hasAny(['staffId']) || request.resource.data.staffId is string)
+          && (!request.resource.data.keys().hasAny(['staffName']) || request.resource.data.staffName is string)
+          && (!request.resource.data.keys().hasAny(['sessionDuration']) || request.resource.data.sessionDuration is number);
+
+        // Read: company members can read all logouts
+        allow get, list: if isMemberOf(companyId) || isPrivileged(companyId);
+
+        // Update: privileged users can update logouts (for corrections)
+        allow update: if isPrivileged(companyId)
+          && isNonEmptyString(request.resource.data.staffEmail)
+          && request.resource.data.logoutTime is timestamp
+          && isNonEmptyString(request.resource.data.logoutReason)
+          && request.resource.data.logoutReason in ['manual', 'businessHoursClosed', 'businessHoursEnded', 'overtimeLimit', 'businessHoursStarted', 'businessHoursUnknown', 'sessionExpired']
+          && request.resource.data.date is timestamp
+          && request.resource.data.createdAt is timestamp
+          && (!request.resource.data.keys().hasAny(['staffId']) || request.resource.data.staffId is string)
+          && (!request.resource.data.keys().hasAny(['staffName']) || request.resource.data.staffName is string)
+          && (!request.resource.data.keys().hasAny(['sessionDuration']) || request.resource.data.sessionDuration is number);
+
+        // Delete: privileged users can delete logouts (for corrections)
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/categories/{categoryId}
+      match /categories/{categoryId} {
+        // Create: company members can create categories
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.name)
+          && isNonEmptyString(request.resource.data.color)
+          && isNonEmptyString(request.resource.data.icon)
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp;
+
+        // Read: company members can read categories
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: company members can update categories
+        allow update: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.name)
+          && isNonEmptyString(request.resource.data.color)
+          && isNonEmptyString(request.resource.data.icon)
+          && request.resource.data.updatedAt is timestamp;
+
+        // Delete: privileged users can delete categories
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/registers/{registerId}
+      match /registers/{registerId} {
+        // Create: company members can create registers
+        allow create: if isMemberOf(companyId)
+          && request.resource.data.isOpen is bool
+          && request.resource.data.openedAt is timestamp
+          && isNonEmptyString(request.resource.data.openedBy)
+          && request.resource.data.openingBalanceMVR is number
+          && request.resource.data.openingBalanceMVR >= 0
+          && request.resource.data.openingBalanceUSD is number
+          && request.resource.data.openingBalanceUSD >= 0
+          && request.resource.data.openingBalanceEUR is number
+          && request.resource.data.openingBalanceEUR >= 0
+          && request.resource.data.denominationMVR is map
+          && request.resource.data.denominationUSD is map
+          && request.resource.data.totalSalesMVR is number
+          && request.resource.data.totalSalesMVR >= 0
+          && request.resource.data.totalSalesUSD is number
+          && request.resource.data.totalSalesUSD >= 0
+          && request.resource.data.totalSalesEUR is number
+          && request.resource.data.totalSalesEUR >= 0
+          && request.resource.data.totalCashSalesMVR is number
+          // Allow negative values for cash sales (e.g., when giving change in different currency)
+          && request.resource.data.totalCashSalesUSD is number
+          // Allow negative values for cash sales (e.g., when giving change in different currency)
+          && request.resource.data.totalCashSalesEUR is number
+          // Allow negative values for cash sales (e.g., when giving change in different currency)
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp;
+
+        // Read: company members can read registers
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: company members can update registers (for closing and sales updates)
+        // Also allow Cloud Functions to update notification fields
+        allow update: if isMemberOf(companyId)
+          && (
+            // Regular register updates (full document update)
+            (request.resource.data.isOpen is bool
+          && request.resource.data.openingBalanceMVR is number
+          && request.resource.data.openingBalanceMVR >= 0
+          && request.resource.data.openingBalanceUSD is number
+          && request.resource.data.openingBalanceUSD >= 0
+          && request.resource.data.openingBalanceEUR is number
+          && request.resource.data.openingBalanceEUR >= 0
+          && request.resource.data.denominationMVR is map
+          && request.resource.data.denominationUSD is map
+          && request.resource.data.totalSalesMVR is number
+          && request.resource.data.totalSalesMVR >= 0
+          && request.resource.data.totalSalesUSD is number
+          && request.resource.data.totalSalesUSD >= 0
+          && request.resource.data.totalSalesEUR is number
+          && request.resource.data.totalSalesEUR >= 0
+          && request.resource.data.totalCashSalesMVR is number
+          // Allow negative values for cash sales (e.g., when giving change in different currency)
+          && request.resource.data.totalCashSalesUSD is number
+          // Allow negative values for cash sales (e.g., when giving change in different currency)
+          && request.resource.data.totalCashSalesEUR is number
+          // Allow negative values for cash sales (e.g., when giving change in different currency)
+            && request.resource.data.updatedAt is timestamp)
+            ||
+            // Partial update: sales increments (only updating sales fields and updatedAt)
+            // Note: FieldValue.increment() operations are validated server-side, so we allow
+            // updates that only change these specific fields
+            (request.resource.data.diff(resource.data).changedKeys().hasOnly([
+              'totalSalesMVR', 'totalSalesUSD', 'totalSalesEUR', 'totalCashSalesMVR', 'totalCashSalesUSD', 'totalCashSalesEUR', 'updatedAt'
+            ])
+            && request.resource.data.updatedAt is timestamp
+            // Allow any numeric values (including negative for change deductions) since increment is server-side
+            && (!request.resource.data.keys().hasAny(['totalSalesMVR']) || request.resource.data.totalSalesMVR is number)
+            && (!request.resource.data.keys().hasAny(['totalSalesUSD']) || request.resource.data.totalSalesUSD is number)
+            && (!request.resource.data.keys().hasAny(['totalSalesEUR']) || request.resource.data.totalSalesEUR is number)
+            && (!request.resource.data.keys().hasAny(['totalCashSalesMVR']) || request.resource.data.totalCashSalesMVR is number)
+            && (!request.resource.data.keys().hasAny(['totalCashSalesUSD']) || request.resource.data.totalCashSalesUSD is number)
+            && (!request.resource.data.keys().hasAny(['totalCashSalesEUR']) || request.resource.data.totalCashSalesEUR is number))
+            ||
+            // Close register update (only closing-related fields)
+            (request.resource.data.diff(resource.data).changedKeys().hasOnly([
+              'isOpen', 'closedAt', 'closedBy', 'closingBalanceMVR', 'closingBalanceUSD', 'closingBalanceEUR', 'denominationMVR', 'denominationUSD', 'updatedAt'
+            ])
+            && request.resource.data.isOpen is bool
+            && request.resource.data.isOpen == false
+            && request.resource.data.closedAt is timestamp
+            && request.resource.data.closedBy is string
+            && request.resource.data.closedBy.size() > 0
+            && request.resource.data.closingBalanceMVR is number
+            && request.resource.data.closingBalanceMVR >= 0
+            && request.resource.data.closingBalanceUSD is number
+            && request.resource.data.closingBalanceUSD >= 0
+            && request.resource.data.closingBalanceEUR is number
+            && request.resource.data.closingBalanceEUR >= 0
+            && request.resource.data.denominationMVR is map
+            && request.resource.data.denominationUSD is map
+            && request.resource.data.updatedAt is timestamp)
+            ||
+            // Notification tracking updates (for Cloud Functions)
+            (request.resource.data.diff(resource.data).changedKeys().hasOnly([
+              'receiptNotificationSent', 'receiptNotifiedAt'
+            ])
+            && request.resource.data.receiptNotificationSent is bool
+            && (!request.resource.data.keys().hasAny(['receiptNotifiedAt']) || request.resource.data.receiptNotifiedAt is timestamp))
+          );
+
+        // Delete: privileged users can delete registers
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/registerReceipts/{receiptId}
+      match /registerReceipts/{receiptId} {
+        // Create: company members can record register receipts (allow negative amounts)
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.receiptId)
+          && isNonEmptyString(request.resource.data.registerId)
+          && request.resource.data.expectedMVR is number
+          && request.resource.data.expectedUSD is number
+          && request.resource.data.receivedMVR is number
+          && request.resource.data.receivedUSD is number
+          && request.resource.data.isFullyReceived is bool
+          && request.resource.data.receivedAt is timestamp
+          && isNonEmptyString(request.resource.data.receivedBy)
+          && request.resource.data.createdAt is timestamp
+          && (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string)
+          && (!request.resource.data.keys().hasAny(['receivedMVRCash']) || request.resource.data.receivedMVRCash is number)
+          && (!request.resource.data.keys().hasAny(['receivedUSDCash']) || request.resource.data.receivedUSDCash is number)
+          && (!request.resource.data.keys().hasAny(['receivedEURCash']) || request.resource.data.receivedEURCash is number)
+          && (!request.resource.data.keys().hasAny(['receivedBankTransferMVR']) || request.resource.data.receivedBankTransferMVR is number)
+          && (!request.resource.data.keys().hasAny(['receivedBankTransferUSD']) || request.resource.data.receivedBankTransferUSD is number)
+          && (!request.resource.data.keys().hasAny(['receivedCardUSD']) || request.resource.data.receivedCardUSD is number)
+          && (!request.resource.data.keys().hasAny(['totalRevenueMvrEq']) || request.resource.data.totalRevenueMvrEq is number);
+
+        // Read: company members can read register receipts
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: allow company members to update received amounts (including negative values)
+        allow update: if isMemberOf(companyId)
+          && request.resource.data.receiptId == resource.data.receiptId
+          && request.resource.data.registerId == resource.data.registerId
+          && request.resource.data.expectedMVR == resource.data.expectedMVR
+          && request.resource.data.expectedUSD == resource.data.expectedUSD
+          && request.resource.data.receivedMVR is number
+          && request.resource.data.receivedUSD is number
+          && request.resource.data.isFullyReceived is bool
+          && request.resource.data.receivedAt == resource.data.receivedAt
+          && request.resource.data.receivedBy == resource.data.receivedBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string)
+          && (!request.resource.data.keys().hasAny(['receivedMVRCash']) || request.resource.data.receivedMVRCash is number)
+          && (!request.resource.data.keys().hasAny(['receivedUSDCash']) || request.resource.data.receivedUSDCash is number)
+          && (!request.resource.data.keys().hasAny(['receivedEURCash']) || request.resource.data.receivedEURCash is number)
+          && (!request.resource.data.keys().hasAny(['receivedBankTransferMVR']) || request.resource.data.receivedBankTransferMVR is number)
+          && (!request.resource.data.keys().hasAny(['receivedBankTransferUSD']) || request.resource.data.receivedBankTransferUSD is number)
+          && (!request.resource.data.keys().hasAny(['receivedCardUSD']) || request.resource.data.receivedCardUSD is number)
+          && (!request.resource.data.keys().hasAny(['totalRevenueMvrEq']) || request.resource.data.totalRevenueMvrEq is number);
+
+        // Delete: privileged users can delete receipts (for reset functionality)
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/expenses/{expenseId}
+      match /expenses/{expenseId} {
+        // Create: company members can add expenses
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.description)
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && isNonEmptyString(request.resource.data.category)
+          && request.resource.data.date is timestamp
+          && request.resource.data.createdAt is timestamp
+          && (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string)
+          && (!request.resource.data.keys().hasAny(['transferSlipBase64']) || request.resource.data.transferSlipBase64 is string)
+          && (!request.resource.data.keys().hasAny(['orderId']) || request.resource.data.orderId is string)
+          && (!request.resource.data.keys().hasAny(['trackingNumber']) || request.resource.data.trackingNumber is string);
+
+        // Read: company members can read expenses
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: company members can update expenses
+        allow update: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.description)
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && isNonEmptyString(request.resource.data.category)
+          && request.resource.data.date is timestamp
+          && (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string)
+          && (!request.resource.data.keys().hasAny(['transferSlipBase64']) || request.resource.data.transferSlipBase64 is string)
+          && (!request.resource.data.keys().hasAny(['orderId']) || request.resource.data.orderId is string)
+          && (!request.resource.data.keys().hasAny(['trackingNumber']) || request.resource.data.trackingNumber is string);
+
+        // Delete: privileged users can delete expenses
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/expenseInvoices/{invoiceId}
+      match /expenseInvoices/{invoiceId} {
+        // Create: company members can upload invoice metadata (PDF stored in Storage)
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.fileName)
+          && isNonEmptyString(request.resource.data.storagePath)
+          && isNonEmptyString(request.resource.data.downloadUrl)
+          && request.resource.data.invoiceDate is timestamp
+          && request.resource.data.amountMvr is number
+          && request.resource.data.amountMvr >= 0
+          && request.resource.data.size is number
+          && request.resource.data.size > 0
+          && isNonEmptyString(request.resource.data.contentType)
+          && request.resource.data.uploadedAt is timestamp
+          && (!request.resource.data.keys().hasAny(['vendor']) || request.resource.data.vendor is string)
+          && (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string)
+          && (!request.resource.data.keys().hasAny(['uploadedBy']) || request.resource.data.uploadedBy is string)
+          && (!request.resource.data.keys().hasAny(['uploadedByUid']) || request.resource.data.uploadedByUid is string)
+          && (!request.resource.data.keys().hasAny(['textPreview']) || request.resource.data.textPreview is string)
+          && (!request.resource.data.keys().hasAny(['textTokens'])
+            || (request.resource.data.textTokens is list && request.resource.data.textTokens.size() <= 500))
+          && (!request.resource.data.keys().hasAny(['textIndexedAt']) || request.resource.data.textIndexedAt is timestamp)
+          && (!request.resource.data.keys().hasAny(['pagesIndexed']) || request.resource.data.pagesIndexed is int);
+
+        // Read: company members can view invoices list
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: company members can edit metadata (but must keep core file fields valid)
+        allow update: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.fileName)
+          && isNonEmptyString(request.resource.data.storagePath)
+          && isNonEmptyString(request.resource.data.downloadUrl)
+          && request.resource.data.invoiceDate is timestamp
+          && request.resource.data.amountMvr is number
+          && request.resource.data.amountMvr >= 0
+          && request.resource.data.size is number
+          && request.resource.data.size > 0
+          && isNonEmptyString(request.resource.data.contentType)
+          && (!request.resource.data.keys().hasAny(['vendor']) || request.resource.data.vendor is string)
+          && (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string)
+          && (!request.resource.data.keys().hasAny(['uploadedBy']) || request.resource.data.uploadedBy is string)
+          && (!request.resource.data.keys().hasAny(['uploadedByUid']) || request.resource.data.uploadedByUid is string)
+          && (!request.resource.data.keys().hasAny(['textPreview']) || request.resource.data.textPreview is string)
+          && (!request.resource.data.keys().hasAny(['textTokens'])
+            || (request.resource.data.textTokens is list && request.resource.data.textTokens.size() <= 500))
+          && (!request.resource.data.keys().hasAny(['textIndexedAt']) || request.resource.data.textIndexedAt is timestamp)
+          && (!request.resource.data.keys().hasAny(['pagesIndexed']) || request.resource.data.pagesIndexed is int);
+
+        // Delete: privileged users can delete invoices
+        allow delete: if isPrivileged(companyId);
+      }
+      
+      // companies/{companyId}/ownerWithdrawals/{withdrawalId}
+      match /ownerWithdrawals/{withdrawalId} {
+        allow create: if isOwnerByRole(companyId)
+          && isNonEmptyString(request.resource.data.ownerName)
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.date is timestamp
+          && request.resource.data.createdAt is timestamp
+          && (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string)
+          && (!request.resource.data.keys().hasAny(['createdBy']) || request.resource.data.createdBy is string);
+        
+        allow get, list: if isMemberOf(companyId);
+        
+        allow update: if isOwnerByRole(companyId)
+          && isNonEmptyString(request.resource.data.ownerName)
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.date is timestamp
+          && (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string);
+        
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/settings/{settingId}
+      match /settings/{settingId} {
+        // Create/Update: privileged users can save opening hours
+        allow create, update: if isPrivileged(companyId)
+          && settingId == 'openingHours'
+          && request.resource.data.keys().hasAll(['hours', 'updatedAt'])
+          && request.resource.data.hours is list
+          && request.resource.data.updatedAt is timestamp
+          && (!request.resource.data.keys().hasAny(['updatedBy']) || request.resource.data.updatedBy is string);
+
+        // Read: company members can read opening hours
+        allow get: if isMemberOf(companyId) && settingId == 'openingHours';
+
+        // List: company members can list settings
+        allow list: if isMemberOf(companyId);
+
+        // Delete: privileged users can delete settings
+        allow delete: if isPrivileged(companyId) && settingId == 'openingHours';
+      }
+
+      // companies/{companyId}/payrollTransfers/{transferId}
+      match /payrollTransfers/{transferId} {
+        allow get, list: if isMemberOf(companyId);
+
+        allow create: if isPrivileged(companyId)
+          && isValidPayrollTransfer(request.resource.data);
+
+        allow update: if isPrivileged(companyId)
+          && isValidPayrollTransfer(request.resource.data);
+
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/denominations/{denominationId}
+      match /denominations/{denominationId} {
+        // Create: company members can create denominations
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.currency)
+          && request.resource.data.currency in ['MVR', 'USD', 'EUR']
+          && request.resource.data.value is number
+          && request.resource.data.value > 0
+          && request.resource.data.quantity is int
+          && request.resource.data.quantity > 0
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp
+          && (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string);
+
+        // Read: company members can read denominations
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: company members can update denominations
+        allow update: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.currency)
+          && request.resource.data.currency in ['MVR', 'USD', 'EUR']
+          && request.resource.data.value is number
+          && request.resource.data.value > 0
+          && request.resource.data.quantity is int
+          && request.resource.data.quantity > 0
+          && request.resource.data.updatedAt is timestamp
+          && (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string);
+
+        // Delete: privileged users can delete denominations
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/bills/{billId}
+      match /bills/{billId} {
+        // Create: company members can create bills (purchase invoices from suppliers)
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.billNumber)
+          && isNonEmptyString(request.resource.data.supplierName)
+          && request.resource.data.total is number
+          && request.resource.data.total >= 0
+          && isNonEmptyString(request.resource.data.paymentMethod)
+          && isNonEmptyString(request.resource.data.paymentCurrency)
+          && request.resource.data.purchaseDate is timestamp
+          && request.resource.data.createdAt is timestamp
+          && isNonEmptyString(request.resource.data.createdBy)
+          && (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string)
+          && (!request.resource.data.keys().hasAny(['items']) || request.resource.data.items is list)
+          && (!request.resource.data.keys().hasAny(['imageBase64']) || request.resource.data.imageBase64 is string);
+
+        // Read: company members can read bills
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: company members can update bills (e.g., notes or image)
+        // Allow updating all fields or just optional fields (notes/imageBase64)
+        allow update: if isMemberOf(companyId) && (
+          // Full update with all required fields
+          (
+            isNonEmptyString(request.resource.data.billNumber)
+            && isNonEmptyString(request.resource.data.supplierName)
+            && request.resource.data.total is number
+            && request.resource.data.total >= 0
+            && isNonEmptyString(request.resource.data.paymentMethod)
+            && isNonEmptyString(request.resource.data.paymentCurrency)
+            && request.resource.data.purchaseDate is timestamp
+            && (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string)
+            && (!request.resource.data.keys().hasAny(['items']) || request.resource.data.items is list)
+            && (!request.resource.data.keys().hasAny(['imageBase64']) || request.resource.data.imageBase64 is string)
+          ) ||
+          // Partial update: only notes or imageBase64
+          (
+            request.resource.data.diff(resource.data).changedKeys().hasOnly(['notes']) &&
+            (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string)
+          ) ||
+          (
+            request.resource.data.diff(resource.data).changedKeys().hasOnly(['imageBase64']) &&
+            (!request.resource.data.keys().hasAny(['imageBase64']) || request.resource.data.imageBase64 is string)
+          ) ||
+          (
+            request.resource.data.diff(resource.data).changedKeys().hasOnly(['notes', 'imageBase64']) &&
+            (!request.resource.data.keys().hasAny(['notes']) || request.resource.data.notes is string) &&
+            (!request.resource.data.keys().hasAny(['imageBase64']) || request.resource.data.imageBase64 is string)
+          )
+        );
+
+        // Delete: privileged users can delete bills
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/purchaseOrders/{purchaseOrderId}
+      match /purchaseOrders/{purchaseOrderId} {
+        // Create: company members can create purchase orders
+        allow create: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.poNumber)
+          && isNonEmptyString(request.resource.data.companyName)
+          && request.resource.data.companyId == companyId
+          && request.resource.data.products is list
+          && request.resource.data.quantities is map
+          && request.resource.data.totalCost is number
+          && request.resource.data.totalCost >= 0
+          && isNonEmptyString(request.resource.data.createdBy)
+          && request.resource.data.createdAt is timestamp;
+
+        // Read: company members can read purchase orders
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: company members can update purchase orders (optional, for corrections)
+        allow update: if isMemberOf(companyId)
+          && isNonEmptyString(request.resource.data.poNumber)
+          && isNonEmptyString(request.resource.data.companyName)
+          && request.resource.data.companyId == companyId
+          && request.resource.data.products is list
+          && request.resource.data.quantities is map
+          && request.resource.data.totalCost is number
+          && request.resource.data.totalCost >= 0
+          && isNonEmptyString(request.resource.data.createdBy)
+          && request.resource.data.createdAt == resource.data.createdAt;
+
+        // Delete: privileged users can delete purchase orders
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/staff/{staffId}
+      match /staff/{staffId} {
+        // Create: privileged users can add staff members
+        allow create: if isPrivileged(companyId)
+          && isNonEmptyString(request.resource.data.name)
+          && isNonEmptyString(request.resource.data.position)
+          && request.resource.data.basicSalary is number
+          && request.resource.data.basicSalary > 0
+          && request.resource.data.status in ['active', 'inactive']
+          && request.resource.data.bonuses is list
+          && request.resource.data.joinDate is timestamp
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.updatedAt is timestamp
+          && (!request.resource.data.keys().hasAny(['bankName']) || request.resource.data.bankName is string)
+          && (!request.resource.data.keys().hasAny(['accountNumber']) || request.resource.data.accountNumber is string)
+          && (!request.resource.data.keys().hasAny(['accountName']) || request.resource.data.accountName is string);
+
+        // Read: company members can read staff information
+        allow get, list: if isMemberOf(companyId);
+
+        // Update: privileged users can update staff
+        allow update: if isPrivileged(companyId)
+          && isNonEmptyString(request.resource.data.name)
+          && isNonEmptyString(request.resource.data.position)
+          && request.resource.data.basicSalary is number
+          && request.resource.data.basicSalary > 0
+          && request.resource.data.status in ['active', 'inactive']
+          && request.resource.data.bonuses is list
+          && request.resource.data.updatedAt is timestamp
+          && (!request.resource.data.keys().hasAny(['bankName']) || request.resource.data.bankName is string)
+          && (!request.resource.data.keys().hasAny(['accountNumber']) || request.resource.data.accountNumber is string)
+          && (!request.resource.data.keys().hasAny(['accountName']) || request.resource.data.accountName is string);
+
+        // Delete: privileged users can delete staff
+        allow delete: if isPrivileged(companyId);
+      }
+
+      // companies/{companyId}/deviceTokens/{userId}
+      match /deviceTokens/{userId} {
+        // Create/Update: authenticated users can save their own FCM token for push notifications
+        // Allow if:
+        // 1. User is authenticated
+        // 2. userId matches their auth.uid or email (ensures users can only write their own token)
+        // 3. Required fields are present and valid
+        // Company membership is checked if user document exists, but not required (handles initial login case)
+        allow create, update: if isSignedIn()
+          && (userId == request.auth.uid || userId == request.auth.token.email)
+          && isNonEmptyString(request.resource.data.token)
+          && isNonEmptyString(request.resource.data.userId)
+          && request.resource.data.updatedAt is timestamp
+          && (
+            // Case 1: User document exists - verify company membership
+            (currentUser() != null && currentUser().data.companyId == companyId)
+            ||
+            // Case 2: User document doesn't exist yet - allow anyway (handles FCM token arriving before user doc is created)
+            (currentUser() == null)
+          );
+
+        // Read: company members can read device tokens (for admin purposes)
+        allow get, list: if isPrivileged(companyId);
+
+        // Delete: users can delete their own token, privileged users can delete any
+        allow delete: if isSignedIn()
+          && (userId == request.auth.uid || userId == request.auth.token.email)
+          && (
+            // Case 1: User document exists - check company membership
+            (currentUser() != null && currentUser().data.companyId == companyId)
+            ||
+            // Case 2: User document doesn't exist yet - allow if authenticated
+            (currentUser() == null)
+            ||
+            // Case 3: Privileged users can delete any token in their company
+            isPrivileged(companyId)
+          );
+      }
+    }
+
+    // users/{userId} — user profiles
+    match /users/{userId} {
+      // Create: user can create their own profile OR owners can create staff profiles
+      allow create: if isSignedIn()
+        && (userId == request.auth.uid
+            || (currentUser() != null 
+                && currentUser().data.role == "owner" 
+                && request.resource.data.companyId == currentUser().data.companyId))
+        && isNonEmptyString(request.resource.data.email)
+        && isNonEmptyString(request.resource.data.companyId)
+        && request.resource.data.role in ['owner', 'admin', 'manager', 'staff']
+        && request.resource.data.createdAt is timestamp;
+
+      // Read: user can read self; members can read each other within same company
+      // Also allow reading any user document that has staffId field (for staff authentication)
+      allow get: if isSignedIn() && (userId == request.auth.uid
+        || (currentUser() != null && currentUser().data.companyId == resource.data.companyId))
+        || (!isSignedIn() && resource.data.staffId is string && resource.data.staffId.size() > 0);
+
+      // List: allow company members to list users within their company
+      // Also allow queries by staffId field for staff authentication (limit to 1 result)
+      allow list: if isSignedIn() && currentUser() != null
+        || (!isSignedIn() && request.query.limit <= 1);
+
+      // Update:
+      // - Users can update limited self fields (not companyId/role/email)
+      // - Privileged company members (owner/admin/manager) can update staff profiles within their company
+      allow update: if isSignedIn() && (
+        (
+          userId == request.auth.uid
+          && !request.resource.data.diff(resource.data).changedKeys().hasAny(['companyId','role','email','createdAt'])
+        ) ||
+        isPrivileged(resource.data.companyId)
+      );
+
+      // Delete: privileged users can delete users (within their company)
+      allow delete: if isPrivileged(resource.data.companyId);
+    }
+
+    // Optional: signins/{autoId} — logging collection
+    match /signins/{docId} {
+      // Allow authenticated users to add a log entry
+      allow create: if isSignedIn();
+      allow read, update, delete: if false;
+    }
+
+    // Rental Items: companies/{companyId}/rentalItems/{itemId}
+    match /companies/{companyId}/rentalItems/{itemId} {
+      // Create: allow all authenticated users (temporary for debugging)
+      allow create: if isSignedIn();
+
+      // Read: company members only
+      allow get, list: if isMemberOf(companyId);
+
+      // Update: company members only, allow specific field updates
+      allow update: if isMemberOf(companyId)
+        && request.resource.data.diff(resource.data).changedKeys().hasOnly(['name', 'description', 'category', 'hourlyRate', 'dailyRate', 'weeklyRate', 'depositAmount', 'totalQuantity', 'availableQuantity', 'isActive', 'imageURL', 'updatedAt']);
+
+      // Delete: privileged users can delete rental items
+      allow delete: if isPrivileged(companyId);
+    }
+
+    // Rentals: companies/{companyId}/rentals/{rentalId}
+    match /companies/{companyId}/rentals/{rentalId} {
+      // Create: company members can create rentals
+      allow create: if isMemberOf(companyId)
+        && request.resource.data.customer is map
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.rentalType is string
+        && request.resource.data.startDate is timestamp
+        && request.resource.data.endDate is timestamp
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+
+      // Read: company members can read rentals
+      allow get, list: if isMemberOf(companyId);
+
+      // Update: company members can update rentals (e.g., status changes, returns, pickup status, liability)
+      allow update: if isMemberOf(companyId)
+        && request.resource.data.updatedAt is timestamp
+        && (
+          // Allow updating isPickedUp field
+          request.resource.data.diff(resource.data).changedKeys().hasOnly(['isPickedUp', 'updatedAt'])
+          || request.resource.data.diff(resource.data).changedKeys().hasOnly(['isReturned', 'updatedAt'])
+          || request.resource.data.diff(resource.data).changedKeys().hasOnly(['status', 'updatedAt'])
+          || request.resource.data.diff(resource.data).changedKeys().hasOnly(['isPickedUp', 'status', 'updatedAt'])
+          || request.resource.data.diff(resource.data).changedKeys().hasOnly(['isReturned', 'status', 'updatedAt'])
+          || request.resource.data.diff(resource.data).changedKeys().hasOnly(['isReturned', 'returnCondition', 'updatedAt'])
+          || request.resource.data.diff(resource.data).changedKeys().hasOnly(['isReturned', 'status', 'returnCondition', 'updatedAt'])
+          || request.resource.data.diff(resource.data).changedKeys().hasOnly(['isPickedUp', 'isReturned', 'updatedAt'])
+          || request.resource.data.diff(resource.data).changedKeys().hasOnly(['isPickedUp', 'isReturned', 'status', 'updatedAt'])
+          || request.resource.data.diff(resource.data).changedKeys().hasOnly(['isPickedUp', 'isReturned', 'returnCondition', 'status', 'updatedAt'])
+          // Allow updating liability field
+          || request.resource.data.diff(resource.data).changedKeys().hasOnly(['liability', 'updatedAt'])
+          || request.resource.data.diff(resource.data).changedKeys().hasOnly(['isPickedUp', 'liability', 'updatedAt'])
+          // Allow other updates that maintain required fields
+          || (request.resource.data.customer is map
+              && request.resource.data.items is list
+              && request.resource.data.items.size() > 0
+              && request.resource.data.rentalType is string
+              && request.resource.data.startDate is timestamp
+              && request.resource.data.endDate is timestamp)
+        );
+
+      // Delete: privileged users can delete rentals
+      allow delete: if isPrivileged(companyId);
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
